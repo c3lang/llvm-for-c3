@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
 # Configurations
 LLVM_VERSION="${1:-}"
 LLVM_REPO_URL="${2:-https://github.com/llvm/llvm-project.git}"
@@ -35,6 +37,17 @@ cd llvm-project
 git fetch origin
 git checkout "$LLVM_REF"
 git reset --hard "$LLVM_REF"
+
+# Apply patches/*.patch; skip any already contained in LLVM_REF
+for patch in "$SCRIPT_DIR"/patches/*.patch; do
+	[ -f "$patch" ] || continue
+	if git apply --reverse --check "$patch" 2>/dev/null; then
+		echo "Skipping $(basename "$patch") (already applied)"
+	else
+		echo "Applying $(basename "$patch")..."
+		git apply "$patch"
+	fi
+done
 
 # 1. Build the Native Host TableGen Tool
 # We unset Emscripten variables within a subshell to ensure the host compiler is used
