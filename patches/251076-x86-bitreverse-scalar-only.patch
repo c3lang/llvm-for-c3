@@ -1,0 +1,22 @@
+From e7830f453749683381c709f3b1aee53253a9c1d1 Mon Sep 17 00:00:00 2001
+From: Simon Pilgrim <llvm-dev@redking.me.uk>
+Date: Thu, 10 Dec 2026 17:39:39 +0000
+Subject: [PATCH] [X86] combineBITREVERSE - limit (iX bitreverse(bitcast(vXi1
+ X))) -> (iX bitcast(shuffle(X))) to scalar integer result types (#251076)
+
+Fixes #250985
+---
+diff --git a/llvm/lib/Target/X86/X86ISelLowering.cpp b/llvm/lib/Target/X86/X86ISelLowering.cpp
+index 8d32e736a667e..270e19033e54d 100644
+--- a/llvm/lib/Target/X86/X86ISelLowering.cpp
++++ b/llvm/lib/Target/X86/X86ISelLowering.cpp
+@@ -58218,7 +58218,8 @@ static SDValue combineBITREVERSE(SDNode *N, SelectionDAG &DAG,
+   EVT VT = N->getValueType(0);
+ 
+   // Convert a (iX bitreverse(bitcast(vXi1 X))) -> (iX bitcast(shuffle(X)))
+-  if (VT.isInteger() && N0.getOpcode() == ISD::BITCAST && N0.hasOneUse()) {
++  if (VT.isScalarInteger() && N0.getOpcode() == ISD::BITCAST &&
++      N0.hasOneUse()) {
+     SDValue Src = N0.getOperand(0);
+     EVT SrcVT = Src.getValueType();
+     if (SrcVT.isVectorOf(MVT::i1) &&

@@ -3,6 +3,8 @@
 set -o errexit
 set -o errtrace
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
 LLVM_VERSION=$1
 LLVM_REPO_URL=${2:-https://github.com/llvm/llvm-project.git}
 LLVM_CROSS="$3"
@@ -47,6 +49,17 @@ cd llvm-project
 git fetch origin
 git checkout "$LLVM_REF"
 git reset --hard "$LLVM_REF"
+
+# Apply patches/*.patch; skip any already contained in LLVM_REF
+for patch in "$SCRIPT_DIR"/patches/*.patch; do
+	[ -f "$patch" ] || continue
+	if git apply --reverse --check "$patch" 2>/dev/null; then
+		echo "Skipping $(basename "$patch") (already applied)"
+	else
+		echo "Applying $(basename "$patch")..."
+		git apply "$patch"
+	fi
+done
 
 # Patch compiler-rt cpu_model ARM64 for MSVC (cl.exe) compatibility (2026-06-11 Manu)
 if [[ "$LLVM_CROSS" == "windows-aarch64" ]]; then
